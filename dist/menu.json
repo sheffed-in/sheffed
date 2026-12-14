@@ -1,7 +1,8 @@
 {
-  "stallName": "Kondapur Fresh Fitness Salads",
+  "brandName": "Sheffed",
+  "stallName": "",
   "businessWhatsapp": "919999999999",
-  "upiVpa": "kondapursalad@upi",
+  "upiVpa": "",
   "lastUpdated": "2026-11-22T20:00:00.000Z",
   "stalls": [
     {
@@ -413,7 +414,7 @@
     },
     {
       "id": "preset-high-fiber",
-      "name": "Kondapur Lean Green & Crunch",
+      "name": "Sheffed Lean Green & Crunch",
       "tagline": "Low-Cal Detox & Fiber",
       "description": "Romaine & Red Cabbage, Steamed Broccoli & Zucchini, Cucumber, Grated Carrot, Beetroot Cubes, Boiled Rajma, Pomegranate Arils & Cold-Pressed Lemon-Olive Oil Vinaigrette.",
       "basePrice": 210,

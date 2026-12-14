@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { MenuItem, PresetBowl } from '../types/menu';
 import { saveMenuItem, deleteMenuItem, savePresetBowl, deletePresetBowl } from '../services/db';
+import { syncIngredientToSheets, syncPresetBowlToSheets } from '../services/sheetsSync';
 import { PriceMacroEditor } from '../components/settings/PriceMacroEditor';
 import { PresetBowlEditor } from '../components/settings/PresetBowlEditor';
 import { Carrot, Utensils } from 'lucide-react';
@@ -20,9 +21,14 @@ export const IngredientsView: React.FC<IngredientsViewProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<'ingredients' | 'presets'>('ingredients');
 
-  const handleSaveMenuItem = async (item: MenuItem) => {
+  const handleSaveMenuItem = async (item: MenuItem): Promise<boolean> => {
+    const res = await syncIngredientToSheets(item);
+    if (!res.ok && !res.offlineFallback) {
+      return false;
+    }
     await saveMenuItem(item);
     onRefreshData();
+    return true;
   };
 
   const handleDeleteMenuItem = async (itemId: string) => {
@@ -30,9 +36,14 @@ export const IngredientsView: React.FC<IngredientsViewProps> = ({
     onRefreshData();
   };
 
-  const handleSavePresetBowl = async (preset: PresetBowl) => {
+  const handleSavePresetBowl = async (preset: PresetBowl): Promise<boolean> => {
+    const res = await syncPresetBowlToSheets(preset);
+    if (!res.ok && !res.offlineFallback) {
+      return false;
+    }
     await savePresetBowl(preset);
     onRefreshData();
+    return true;
   };
 
   const handleDeletePresetBowl = async (presetId: string) => {

@@ -58,7 +58,7 @@ export const PresetBowlPicker: React.FC<PresetBowlPickerProps> = ({
                 {/* Header: Name, Tagline & Checkmark */}
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <h5 className={`text-sm font-black leading-snug ${isSelected ? 'text-white' : 'text-slate-900'}`}>
+                    <h5 className={`text-sm font-bold tracking-[-0.015em] leading-snug ${isSelected ? 'text-white' : 'text-slate-900'}`}>
                       {preset.name}
                     </h5>
                     <p className={`text-[11px] font-semibold leading-tight ${isSelected ? 'text-emerald-300' : 'text-emerald-700'}`}>
@@ -109,14 +109,14 @@ export const PresetBowlPicker: React.FC<PresetBowlPickerProps> = ({
                     </div>
 
                     {/* Directly below image slot: Protein | Fiber | kcal */}
-                    <div className={`w-full mt-1.5 text-center text-[10px] font-bold flex items-center justify-center gap-1 flex-wrap ${
+                    <div className={`w-full mt-1.5 text-center text-[10px] font-semibold tabular-nums flex items-center justify-center gap-1 flex-wrap ${
                       isSelected ? 'text-emerald-200' : 'text-slate-600'
                     }`}>
-                      <span className={isSelected ? 'text-emerald-300 font-extrabold' : 'text-emerald-700 font-extrabold'}>
+                      <span className={isSelected ? 'text-emerald-300 font-bold' : 'text-emerald-700 font-bold'}>
                         {dynamicTotals.totalProtein}g P
                       </span>
                       <span className={isSelected ? 'text-emerald-600' : 'text-slate-300'}>|</span>
-                      <span className={isSelected ? 'text-emerald-300 font-extrabold' : 'text-amber-700 font-extrabold'}>
+                      <span className={isSelected ? 'text-emerald-300 font-bold' : 'text-amber-700 font-bold'}>
                         {dynamicTotals.totalFiber}g F
                       </span>
                       <span className={isSelected ? 'text-emerald-600' : 'text-slate-300'}>|</span>
@@ -126,7 +126,7 @@ export const PresetBowlPicker: React.FC<PresetBowlPickerProps> = ({
                     </div>
 
                     {/* Directly below macros: Price (₹) */}
-                    <div className={`w-full mt-0.5 text-center text-base sm:text-lg font-black ${
+                    <div className={`w-full mt-0.5 text-center text-base sm:text-lg font-extrabold tracking-[-0.02em] tabular-nums ${
                       isSelected ? 'text-emerald-300' : 'text-slate-900'
                     }`}>
                       ₹{dynamicTotals.totalPrice}

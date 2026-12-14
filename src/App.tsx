@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { MenuItem, PresetBowl } from './types/menu';
 import { InventoryItem, InventoryLog } from './types/inventory';
 import { Order, PreOrder } from './types/order';
-import { StallSettings, DEFAULT_SETTINGS } from './types/settings';
+import { StallSettings, DEFAULT_SETTINGS, BRAND_NAME } from './types/settings';
 import {
   initDatabase,
   getAllMenuItems,
@@ -29,7 +29,16 @@ import {
   TrendingUp,
   Settings as SettingsIcon,
   ExternalLink,
+  RefreshCw,
+  Lock,
 } from 'lucide-react';
+import { PinLockModal } from './components/common/PinLockModal';
+import {
+  pullSheetIntoIndexedDB,
+  getSessionPin,
+  clearSessionPin,
+  subscribeSheetsAuthError,
+} from './services/sheetsSync';
 
 type TabType = 'pos' | 'orders' | 'ingredients' | 'summary' | 'settings';
 
@@ -57,8 +66,11 @@ export const App: React.FC = () => {
   const [settings, setSettings] = useState<StallSettings>(DEFAULT_SETTINGS);
   const [isDBReady, setIsDBReady] = useState(false);
 
-  // Toast notifications
+  // Toast notifications & PIN Lock state
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
+  const [isSyncingSheets, setIsSyncingSheets] = useState(false);
+  const [isOperatorUnlocked, setIsOperatorUnlocked] = useState<boolean>(() => Boolean(getSessionPin()));
+  const [pinLockError, setPinLockError] = useState<string>('');
 
   const showToast = (
     type: 'success' | 'error' | 'info',
@@ -104,18 +116,87 @@ export const App: React.FC = () => {
   };
 
   // Mount effect to initialize DB
+  const handleSyncFromSheets = async (silent = false) => {
+    setIsSyncingSheets(true);
+    try {
+      const result = await pullSheetIntoIndexedDB();
+      await refreshData();
+      if (!silent) {
+        showToast(
+          'success',
+          `Synced from Google Sheets (${result.ingredientsCount} items, ${result.ordersCount} orders).`
+        );
+      }
+    } catch (err) {
+      if (!silent) {
+        showToast(
+          'error',
+          err instanceof Error ? err.message : 'Failed to sync with Google Sheets.'
+        );
+      }
+    } finally {
+      setIsSyncingSheets(false);
+    }
+  };
+
+  useEffect(() => {
+    const unsubscribe = subscribeSheetsAuthError((errMsg) => {
+      setPinLockError(errMsg);
+      setIsOperatorUnlocked(false);
+      showToast('error', errMsg);
+    });
+    return unsubscribe;
+  }, []);
+
+  useEffect(() => {
+    if (!isCustomerRoute) {
+      setIsOperatorUnlocked(Boolean(getSessionPin()));
+    }
+  }, [isCustomerRoute]);
+
+  const handleUnlockCounter = () => {
+    setPinLockError('');
+    setIsOperatorUnlocked(true);
+    void handleSyncFromSheets(true);
+  };
+
+  const handleLockCounter = () => {
+    clearSessionPin();
+    setPinLockError('');
+    setIsOperatorUnlocked(false);
+  };
+
   useEffect(() => {
     async function setup() {
       await initDatabase();
       await refreshData();
       setIsDBReady(true);
+      // Background pull from Google Sheets when operator session is unlocked
+      if (!window.location.hash.startsWith('#/menu') && getSessionPin()) {
+        void handleSyncFromSheets(true);
+      }
     }
     setup();
   }, []);
 
-  // If customer QR route, render CustomerMenuView in complete isolation
+  // If customer QR route, render CustomerMenuView in complete isolation without PIN prompt
   if (isCustomerRoute) {
     return <CustomerMenuView />;
+  }
+
+  // Lock all non-menu operator views behind Partner PIN popup
+  if (!isOperatorUnlocked) {
+    return (
+      <div className="min-h-screen bg-emerald-950 font-sans">
+        <PinLockModal
+          isOpen={true}
+          initialError={pinLockError}
+          sheetsUrl={settings.sheetsWebAppUrl}
+          onUnlock={handleUnlockCounter}
+        />
+        <ToastContainer toasts={toasts} onDismiss={dismissToast} />
+      </div>
+    );
   }
 
   // Pending count for preorders badge
@@ -130,9 +211,16 @@ export const App: React.FC = () => {
             <div className="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-xl shrink-0">
               🥗
             </div>
-            <h1 className="text-base sm:text-lg font-black tracking-tight leading-tight text-white">
-              {settings.stallName || 'Kondapur Fresh Fitness Salads'}
-            </h1>
+            <div className="min-w-0">
+              <h1 className="text-base sm:text-lg font-extrabold tracking-[-0.02em] leading-tight text-white">
+                {BRAND_NAME}
+              </h1>
+              {settings.stallName && (
+                <p className="text-[11px] font-semibold text-emerald-300/90 leading-tight truncate max-w-[180px] sm:max-w-xs">
+                  {settings.stallName}
+                </p>
+              )}
+            </div>
           </div>
 
           {/* Desktop Navigation Tabs */}
@@ -208,23 +296,46 @@ export const App: React.FC = () => {
             </button>
           </nav>
 
-          {/* Quick QR Menu Preview Link */}
-          <a
-            href="#/menu"
-            onClick={(e) => {
-              e.preventDefault();
-              const targetUrl = new URL('#/menu', window.location.href).href;
-              const win = window.open(targetUrl, '_blank', 'noopener,noreferrer');
-              if (!win || win.closed || typeof win.closed === 'undefined') {
-                window.location.hash = '#/menu';
-              }
-            }}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-900 hover:bg-emerald-800 text-emerald-200 hover:text-white text-xs font-bold border border-emerald-700/60 transition-colors shrink-0"
-            title="Open Customer QR Menu"
-          >
-            <span>QR Menu</span>
-            <ExternalLink className="w-3.5 h-3.5" />
-          </a>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => handleSyncFromSheets(false)}
+              disabled={isSyncingSheets}
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-emerald-900 hover:bg-emerald-800 disabled:opacity-60 text-emerald-100 hover:text-white text-xs font-bold border border-emerald-700/60 transition-colors shrink-0"
+              title="Sync live menu, stock & QR pre-orders from Google Sheets"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${isSyncingSheets ? 'animate-spin' : ''}`} />
+              <span className="hidden sm:inline">{isSyncingSheets ? 'Syncing' : 'Sync'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleLockCounter}
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-emerald-900 hover:bg-rose-900/80 text-emerald-100 hover:text-white text-xs font-bold border border-emerald-700/60 hover:border-rose-500/50 transition-colors shrink-0"
+              title="Lock Counter & Clear Session PIN"
+            >
+              <Lock className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Lock</span>
+            </button>
+
+            {/* Quick QR Menu Preview Link */}
+            <a
+              href="#/menu"
+              onClick={(e) => {
+                e.preventDefault();
+                const targetUrl = new URL('#/menu', window.location.href).href;
+                const win = window.open(targetUrl, '_blank', 'noopener,noreferrer');
+                if (!win || win.closed || typeof win.closed === 'undefined') {
+                  window.location.hash = '#/menu';
+                }
+              }}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-900 hover:bg-emerald-800 text-emerald-200 hover:text-white text-xs font-bold border border-emerald-700/60 transition-colors shrink-0"
+              title="Open Customer QR Menu"
+            >
+              <span>QR Menu</span>
+              <ExternalLink className="w-3.5 h-3.5" />
+            </a>
+          </div>
         </div>
       </header>
 
@@ -283,6 +394,7 @@ export const App: React.FC = () => {
                 settings={settings}
                 onRefreshData={refreshData}
                 onShowToast={showToast}
+                onLockSession={handleLockCounter}
               />
             )}
           </>

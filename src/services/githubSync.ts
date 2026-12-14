@@ -1,4 +1,4 @@
-import { StallSettings, DEFAULT_STALLS } from '../types/settings';
+import { StallSettings, DEFAULT_STALLS, BRAND_NAME, LEGACY_BRAND_NAMES } from '../types/settings';
 import { getAllMenuItems, getAllPresetBowls, saveStallSettings } from './db';
 import { MenuItem, PresetBowl, PublicMenuPayload } from '../types/menu';
 import { calculatePresetTotals } from './macroCalculator';
@@ -92,8 +92,15 @@ export function normalizePublicMenuPayload(raw: any): Partial<PublicMenuPayload>
       })
     : undefined;
 
+  const rawStall = typeof raw.stallName === 'string' ? raw.stallName.trim() : undefined;
+  const cleanedStall =
+    rawStall && LEGACY_BRAND_NAMES.some(b => b.toLowerCase() === rawStall.toLowerCase())
+      ? ''
+      : rawStall;
+
   return {
-    stallName: typeof raw.stallName === 'string' ? raw.stallName : undefined,
+    brandName: BRAND_NAME,
+    stallName: cleanedStall,
     businessWhatsapp: typeof raw.businessWhatsapp === 'string' ? raw.businessWhatsapp : undefined,
     upiVpa: typeof raw.upiVpa === 'string' ? raw.upiVpa : undefined,
     lastUpdated: typeof raw.lastUpdated === 'string' ? raw.lastUpdated : undefined,
@@ -122,7 +129,8 @@ export async function generatePublicMenuPayload(settings: StallSettings): Promis
     .map(preset => sanitizePublicPresetBowl(preset, menuItemsMap));
 
   return {
-    stallName: settings.stallName || "Kondapur Fresh Fitness Salads",
+    brandName: BRAND_NAME,
+    stallName: (settings.stallName || "").trim(),
     businessWhatsapp: settings.businessWhatsapp || "919999999999",
     upiVpa: settings.upiVpa || "",
     lastUpdated: new Date().toISOString(),
@@ -198,7 +206,7 @@ export async function syncMenuToGitHub(settings: StallSettings): Promise<SyncRes
 
     // Step 3: PUT file to repository
     const putBody: Record<string, any> = {
-      message: "Update menu.json from Stall App",
+      message: "Update menu.json from Sheffed Stall App",
       content: base64Content,
       branch: branch,
     };

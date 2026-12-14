@@ -1,4 +1,5 @@
 import { OrderBowlItem } from '../types/order';
+import { BRAND_NAME } from '../types/settings';
 import { CalculatedTotals } from './macroCalculator';
 
 export interface WhatsAppOrderDetails {
@@ -35,7 +36,7 @@ export function formatWhatsAppMessage(details: WhatsAppOrderDetails): string {
     .map(i => `${i.name}${i.qty > 1 ? ` (x${i.qty})` : ''}`)
     .join(', ');
 
-  let message = `🥗 *NEW PRE-ORDER - KONDAPUR SALAD COUNTER*\n\n`;
+  let message = `🥗 *NEW PRE-ORDER - ${BRAND_NAME.toUpperCase()}*\n\n`;
   message += `👤 *Customer:* ${customerName.trim()}\n`;
   if (pickupDate && pickupDate.trim()) {
     message += `📅 *Pickup Date:* ${pickupDate.trim()}\n`;
@@ -72,7 +73,9 @@ export function formatWhatsAppMessage(details: WhatsAppOrderDetails): string {
     message += `📝 *Special Request:* ${notes.trim()}\n`;
   }
 
-  message += `\n_Ready for fresh prep at Kondapur stall!_`;
+  message += stall
+    ? `\n_Ready for fresh prep at ${BRAND_NAME} (${stall.name})!_`
+    : `\n_Ready for fresh prep at ${BRAND_NAME}!_`;
 
   return message;
 }

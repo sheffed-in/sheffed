@@ -394,7 +394,7 @@ export const DEFAULT_PRESET_BOWLS: PresetBowl[] = [
   },
   {
     id: 'preset-high-fiber',
-    name: 'Kondapur Lean Green & Crunch',
+    name: 'Sheffed Lean Green & Crunch',
     tagline: 'Low-Cal Detox & Fiber',
     description: 'Romaine & Red Cabbage, Steamed Broccoli & Zucchini, Cucumber, Grated Carrot, Beetroot Cubes, Boiled Rajma, Pomegranate Arils & Cold-Pressed Lemon-Olive Oil Vinaigrette.',
     basePrice: 210,

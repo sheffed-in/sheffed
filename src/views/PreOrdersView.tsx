@@ -7,6 +7,11 @@ import { PreOrderFormModal } from '../components/preorders/PreOrderFormModal';
 import { LiveTicketPanel } from '../components/pos/LiveTicketPanel';
 import { savePreOrder, saveOrder } from '../services/db';
 import { deductInventoryForOrder } from '../services/inventoryManager';
+import {
+  createCounterPreOrderInSheets,
+  syncDeductedItemsToSheets,
+  syncOrderStatusToSheets,
+} from '../services/sheetsSync';
 import { calculateItemsTotals } from '../services/macroCalculator';
 import { Button } from '../components/common/Button';
 import { Plus, MessageSquare } from 'lucide-react';
@@ -40,6 +45,10 @@ export const PreOrdersView: React.FC<PreOrdersViewProps> = ({
   const checkoutTotals = useMemo(() => calculateItemsTotals(checkoutItems), [checkoutItems]);
 
   const handleSavePreOrder = async (newOrder: PreOrder) => {
+    const sheetRes = await createCounterPreOrderInSheets(newOrder);
+    if (!sheetRes.ok && !sheetRes.offlineFallback) {
+      return;
+    }
     await savePreOrder(newOrder);
     onRefreshData();
     onShowToast(
@@ -49,6 +58,10 @@ export const PreOrdersView: React.FC<PreOrdersViewProps> = ({
   };
 
   const handleUpdateStatus = async (order: PreOrder, newStatus: PreOrderStatus) => {
+    const sheetRes = await syncOrderStatusToSheets(order.id, newStatus);
+    if (!sheetRes.ok && !sheetRes.offlineFallback) {
+      return;
+    }
     const updated: PreOrder = {
       ...order,
       orderStatus: newStatus,
@@ -112,6 +125,17 @@ export const PreOrdersView: React.FC<PreOrdersViewProps> = ({
       status: 'completed',
     };
 
+    const completedAt = new Date().toISOString();
+    const sheetRes = await syncOrderStatusToSheets(checkoutPreOrder.id, 'Delivered', {
+      completedAt,
+      paymentMethod: checkoutPaymentMethod,
+      totalPrice: checkoutTotals.totalPrice,
+      items: checkoutItems,
+    });
+    if (!sheetRes.ok && !sheetRes.offlineFallback) {
+      return;
+    }
+
     await saveOrder(orderRecord);
 
     // 2. Automatically deduct inventory
@@ -126,8 +150,10 @@ export const PreOrdersView: React.FC<PreOrdersViewProps> = ({
       totalProtein: checkoutTotals.totalProtein,
       totalFiber: checkoutTotals.totalFiber,
       orderStatus: 'Delivered',
-      completedAt: new Date().toISOString(),
+      completedAt,
     };
+    await savePreOrder(updatedPreOrder);
+    void syncDeductedItemsToSheets(checkoutItems);
     await savePreOrder(updatedPreOrder);
 
     onRefreshData();

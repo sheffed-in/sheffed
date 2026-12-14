@@ -22,11 +22,11 @@ export const LiveMacroBar: React.FC<LiveMacroBarProps> = ({
         <div className="min-w-0 flex-1">
           {/* Row 1: Total Price + Item Count + Bowl Weight */}
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-2xl sm:text-3xl font-black text-slate-900 leading-none">
+            <span className="text-2xl sm:text-3xl font-extrabold tracking-[-0.02em] tabular-nums text-slate-900 leading-none">
               ₹{totals.totalPrice}
             </span>
             {hasItems && (
-              <div className="flex items-center gap-1.5 text-[11px] font-extrabold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
+              <div className="flex items-center gap-1.5 text-[11px] font-bold tabular-nums text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
                 <span>{itemCount} {itemCount === 1 ? 'item' : 'items'}</span>
                 <span>•</span>
                 <span>{totals.totalWeightGrams}g bowl</span>
@@ -35,7 +35,7 @@ export const LiveMacroBar: React.FC<LiveMacroBarProps> = ({
           </div>
 
           {/* Row 2: Highly Prominent & Legible Protein | Fiber | kcal */}
-          <div className="flex items-center gap-1.5 text-xs sm:text-sm font-black flex-wrap leading-tight mt-1.5">
+          <div className="flex items-center gap-1.5 text-xs sm:text-sm font-bold tabular-nums flex-wrap leading-tight mt-1.5">
             <span className="text-emerald-700">
               {totals.totalProtein}g Protein
             </span>

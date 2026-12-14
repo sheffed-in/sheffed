@@ -46,6 +46,7 @@ export interface PresetBowl {
 import { StallLocation } from './settings';
 
 export interface PublicMenuPayload {
+  brandName?: string;
   stallName: string;
   businessWhatsapp: string;
   upiVpa: string;

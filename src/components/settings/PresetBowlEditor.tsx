@@ -20,7 +20,7 @@ import {
 interface PresetBowlEditorProps {
   presets: PresetBowl[];
   menuItems: MenuItem[];
-  onSavePreset: (preset: PresetBowl) => Promise<void>;
+  onSavePreset: (preset: PresetBowl) => Promise<boolean | void>;
   onDeletePreset: (presetId: string) => Promise<void>;
   onShowToast: (type: 'success' | 'error' | 'info', text: string) => void;
 }
@@ -180,7 +180,8 @@ export const PresetBowlEditor: React.FC<PresetBowlEditorProps> = ({
     };
 
     try {
-      await onSavePreset(savedPreset);
+      const saved = await onSavePreset(savedPreset);
+      if (saved === false) return;
       onShowToast('success', editingPreset ? 'Preset bowl updated!' : 'New preset bowl created!');
       setIsAddModalOpen(false);
       setEditingPreset(null);

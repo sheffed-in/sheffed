@@ -17,6 +17,7 @@ import {
   Utensils,
 } from 'lucide-react';
 import { undoOrder } from '../services/inventoryManager';
+import { syncOrderStatusToSheets } from '../services/sheetsSync';
 
 interface DailySummaryViewProps {
   orders: Order[];
@@ -206,6 +207,10 @@ export const DailySummaryView: React.FC<DailySummaryViewProps> = ({
     if (!undoOrderTarget) return;
     setIsUndoing(true);
     try {
+      const sheetRes = await syncOrderStatusToSheets(undoOrderTarget.id, 'cancelled_undo');
+      if (!sheetRes.ok && !sheetRes.offlineFallback) {
+        return;
+      }
       await undoOrder(undoOrderTarget);
       onRefreshData?.();
       onShowToast?.(

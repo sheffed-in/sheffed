@@ -237,12 +237,12 @@ export const IngredientCustomizer: React.FC<IngredientCustomizerProps> = ({
 
                 {/* Single-Line Macros (Protein | Fiber | kcal) */}
                 <div className="mt-2.5 pt-1.5 border-t border-slate-100/90">
-                  <div className="text-[10px] sm:text-[11px] font-bold text-slate-600 flex items-center justify-between gap-1 whitespace-nowrap overflow-hidden leading-tight">
-                    <span className="text-emerald-700 font-extrabold">{currentProtein}g P</span>
+                  <div className="text-[10px] sm:text-[11px] font-semibold tabular-nums text-slate-600 flex items-center justify-between gap-1 whitespace-nowrap overflow-hidden leading-tight">
+                    <span className="text-emerald-700 font-bold">{currentProtein}g P</span>
                     <span className="text-slate-300">|</span>
-                    <span className="text-amber-700 font-extrabold">{currentFiber}g F</span>
+                    <span className="text-amber-700 font-bold">{currentFiber}g F</span>
                     <span className="text-slate-300">|</span>
-                    <span className="text-slate-600 font-bold">{currentKcal} kcal</span>
+                    <span className="text-slate-600 font-semibold">{currentKcal} kcal</span>
                   </div>
                 </div>
               </div>
@@ -294,7 +294,7 @@ export const IngredientCustomizer: React.FC<IngredientCustomizerProps> = ({
                 )}
 
                 {/* Price placed at Bottom-Right */}
-                <span className="font-black text-slate-900 text-xs sm:text-sm shrink-0">
+                <span className="font-extrabold text-slate-900 text-xs sm:text-sm tracking-[-0.02em] tabular-nums shrink-0">
                   ₹{currentPrice}
                 </span>
               </div>

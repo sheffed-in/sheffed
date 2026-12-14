@@ -1,10 +1,18 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { MenuItem, PresetBowl } from '../types/menu';
 import { OrderBowlItem } from '../types/order';
-import { StallLocation, DEFAULT_STALLS } from '../types/settings';
+import { StallLocation, DEFAULT_STALLS, BRAND_NAME, LEGACY_BRAND_NAMES, DEFAULT_SHEETS_WEBAPP_URL } from '../types/settings';
 import { DEFAULT_MENU_ITEMS, DEFAULT_PRESET_BOWLS } from '../data/defaultMenu';
 import { calculateItemsTotals, menuItemToOrderItem } from '../services/macroCalculator';
 import { normalizePublicMenuPayload } from '../services/githubSync';
+import {
+  fetchSheetState,
+  getStoredSheetsConfig,
+  mapSheetIngredientToMenuItem,
+  mapSheetPresetToPresetBowl,
+  mapSheetSettingsToStallSettings,
+  parseStallsField,
+} from '../services/sheetsSync';
 import { CustomerHeader } from '../components/customer/CustomerHeader';
 import { PresetCarousel } from '../components/customer/PresetCarousel';
 import { IngredientCustomizer } from '../components/customer/IngredientCustomizer';
@@ -27,8 +35,11 @@ function calculateDistanceKm(lat1: number, lon1: number, lat2: number, lon2: num
 }
 
 export const CustomerMenuView: React.FC = () => {
-  const [stallName, setStallName] = useState<string>('Kondapur Fresh Fitness Salads');
+  const [brandName, setBrandName] = useState<string>(BRAND_NAME);
+  const [stallName, setStallName] = useState<string>('');
   const [businessWhatsapp, setBusinessWhatsapp] = useState<string>('919999999999');
+  const [upiVpa, setUpiVpa] = useState<string>('');
+  const [sheetsUrl, setSheetsUrl] = useState<string>(() => getStoredSheetsConfig().url || DEFAULT_SHEETS_WEBAPP_URL);
   const [stalls, setStalls] = useState<StallLocation[]>(DEFAULT_STALLS);
   const [selectedStall, setSelectedStall] = useState<StallLocation | null>(DEFAULT_STALLS[0]);
   const [isStallModalOpen, setIsStallModalOpen] = useState<boolean>(false);
@@ -38,6 +49,7 @@ export const CustomerMenuView: React.FC = () => {
   const [menuItems, setMenuItems] = useState<MenuItem[]>(DEFAULT_MENU_ITEMS);
   const [presetBowls, setPresetBowls] = useState<PresetBowl[]>(DEFAULT_PRESET_BOWLS);
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [menuSourceLabel, setMenuSourceLabel] = useState<'sheets' | 'fallback'>('fallback');
 
   // Active bowl state with zero presets selected by default (starts at ₹0 / empty selection)
   const [selectedPresetIds, setSelectedPresetIds] = useState<string[]>([]);
@@ -50,34 +62,112 @@ export const CustomerMenuView: React.FC = () => {
   const [isMultiBowlModalOpen, setIsMultiBowlModalOpen] = useState<boolean>(false);
   const [multiBowlTargetItem, setMultiBowlTargetItem] = useState<MenuItem | null>(null);
 
-  // Load menu.json with relative path and timestamp bust
-  useEffect(() => {
-    async function loadMenu() {
+  const loadMenu = useCallback(async () => {
+    setIsLoading(true);
+    let loadedMenuFromSheets = false;
+
+    const cleanStallName = (raw?: string) => {
+      if (typeof raw !== 'string') return '';
+      return LEGACY_BRAND_NAMES.some(
+        (b) => b.toLowerCase() === raw.trim().toLowerCase()
+      )
+        ? ''
+        : raw.trim();
+    };
+
+    try {
+      const endpoint = getStoredSheetsConfig().url || DEFAULT_SHEETS_WEBAPP_URL;
+      setSheetsUrl(endpoint);
+      const sheetData = await fetchSheetState(endpoint);
+
+      if (sheetData.settings && Object.keys(sheetData.settings).length > 0) {
+        const mappedSettings = mapSheetSettingsToStallSettings(sheetData.settings);
+        setStallName(cleanStallName(mappedSettings.stallName));
+        if (mappedSettings.businessWhatsapp) {
+          setBusinessWhatsapp(mappedSettings.businessWhatsapp);
+        }
+        if (mappedSettings.upiVpa) {
+          setUpiVpa(mappedSettings.upiVpa);
+        }
+        if (mappedSettings.sheetsWebAppUrl) {
+          setSheetsUrl(mappedSettings.sheetsWebAppUrl);
+        }
+        const safeStalls = parseStallsField(
+          sheetData.settings.stalls ?? mappedSettings.stalls,
+          DEFAULT_STALLS
+        );
+        if (safeStalls.length > 0) {
+          setStalls(safeStalls);
+          const def = safeStalls.find((s) => s.isDefault) || safeStalls[0];
+          setSelectedStall((prev) => {
+            if (prev) {
+              const updated = safeStalls.find((s) => s.id === prev.id);
+              if (updated) return updated;
+            }
+            return def;
+          });
+        }
+      }
+
+      if (Array.isArray(sheetData.ingredients) && sheetData.ingredients.length > 0) {
+        const liveItems = sheetData.ingredients
+          .map((row) => mapSheetIngredientToMenuItem(row).menuItem)
+          .filter((item) => Boolean(item.id) && item.active !== false);
+
+        if (liveItems.length > 0) {
+          setMenuItems(liveItems);
+          loadedMenuFromSheets = true;
+          setMenuSourceLabel('sheets');
+        }
+      }
+
+      if (Array.isArray(sheetData.presetBowls) && sheetData.presetBowls.length > 0) {
+        const livePresets = sheetData.presetBowls
+          .map((row) => mapSheetPresetToPresetBowl(row))
+          .filter((p) => Boolean(p.id) && p.active !== false);
+        if (livePresets.length > 0) {
+          setPresetBowls(livePresets);
+        }
+      }
+    } catch (err) {
+      console.warn('Could not fetch Google Sheets menu, falling back to menu.json:', err);
+    }
+
+    // Fallback to ./menu.json if Sheets failed or ingredients sheet is empty
+    if (!loadedMenuFromSheets) {
       try {
         const res = await fetch(`./menu.json?t=${Date.now()}`);
         if (res.ok) {
           const rawData = await res.json();
           const data = normalizePublicMenuPayload(rawData);
-          if (data.stallName) setStallName(data.stallName);
+          if (data.brandName) setBrandName(BRAND_NAME);
+          if (typeof data.stallName === 'string' && !stallName) {
+            setStallName(cleanStallName(data.stallName));
+          }
           if (data.businessWhatsapp) setBusinessWhatsapp(data.businessWhatsapp);
+          if (data.upiVpa) setUpiVpa(data.upiVpa);
           if (data.stalls && data.stalls.length > 0) {
             setStalls(data.stalls);
-            const def = data.stalls.find(s => s.isDefault) || data.stalls[0];
-            setSelectedStall(def);
+            const def = data.stalls.find((s) => s.isDefault) || data.stalls[0];
+            setSelectedStall((prev) => prev || def);
           }
           if (data.menuItems && data.menuItems.length > 0) setMenuItems(data.menuItems);
           if (data.presetBowls && data.presetBowls.length > 0) {
             setPresetBowls(data.presetBowls);
           }
+          setMenuSourceLabel('fallback');
         }
       } catch (e) {
         console.warn('Could not fetch menu.json, using built-in defaults:', e);
-      } finally {
-        setIsLoading(false);
       }
     }
-    loadMenu();
+
+    setIsLoading(false);
   }, []);
+
+  useEffect(() => {
+    void loadMenu();
+  }, [loadMenu]);
 
   // Optional GPS location detection for nearest stall hint
   const handleDetectLocation = () => {
@@ -258,6 +348,7 @@ export const CustomerMenuView: React.FC = () => {
     <div className="min-h-screen bg-slate-50 pb-24 sm:pb-28 text-slate-900 font-sans">
       {/* Header */}
       <CustomerHeader
+        brandName={brandName}
         stallName={stallName}
         selectedStall={selectedStall}
         hasMultipleStalls={stalls.length > 1}
@@ -291,10 +382,21 @@ export const CustomerMenuView: React.FC = () => {
           onRemoveItem={handleRemoveItemById}
         />
 
-        {/* Gym Counter Note */}
-        <div className="px-4 py-3 bg-slate-100 rounded-2xl text-xs text-slate-600 text-center font-medium">
-          📍 <strong className="text-slate-800">{selectedStall ? `${selectedStall.name} (${selectedStall.area})` : 'Kondapur Stall'}</strong>
-          {selectedStall?.addressNote ? ` • ${selectedStall.addressNote}` : ''} — Freshly prepared live for express pickup
+        {/* Gym Counter Note & Live Refresh */}
+        <div className="px-4 py-3 bg-slate-100 rounded-2xl text-xs text-slate-600 flex flex-wrap items-center justify-between gap-2 font-medium">
+          <div>
+            📍 <strong className="text-slate-800">{selectedStall ? `${selectedStall.name} (${selectedStall.area})` : stallName || brandName}</strong>
+            {selectedStall?.addressNote ? ` • ${selectedStall.addressNote}` : ''} — Freshly prepared live for express pickup
+          </div>
+          <button
+            type="button"
+            onClick={() => void loadMenu()}
+            disabled={isLoading}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-white border border-slate-200 hover:border-emerald-300 text-slate-700 font-bold text-[11px] transition-colors disabled:opacity-50"
+          >
+            <RefreshCw className={`w-3 h-3 ${isLoading ? 'animate-spin' : ''}`} />
+            <span>{menuSourceLabel === 'sheets' ? 'Live Stock' : 'Refresh Menu'}</span>
+          </button>
         </div>
       </main>
 
@@ -305,11 +407,13 @@ export const CustomerMenuView: React.FC = () => {
         onOpenCheckout={() => setIsCheckoutOpen(true)}
       />
 
-      {/* WhatsApp Checkout Modal */}
+      {/* Pre-Order & WhatsApp Checkout Modal */}
       <WhatsAppCheckoutModal
         isOpen={isCheckoutOpen}
         onClose={() => setIsCheckoutOpen(false)}
         businessWhatsapp={selectedStall?.whatsappNumber || businessWhatsapp}
+        upiVpa={upiVpa}
+        sheetsUrl={sheetsUrl}
         bowlTitle={bowlTitle || 'Custom Fitness Salad Bowl'}
         items={orderBowlItems}
         totals={totals}

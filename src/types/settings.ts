@@ -1,3 +1,15 @@
+export const BRAND_NAME = 'Sheffed';
+
+export const DEFAULT_SHEETS_WEBAPP_URL =
+  'https://script.google.com/macros/s/AKfycbyPdAA7grSkdKuS0IESjHp-zSdh9iCLSp-x4l6HPRL-vHqaHwT34iEK3WdTsmw1JzlbyQ/exec';
+
+export const LEGACY_BRAND_NAMES = [
+  'Kondapur Fresh Fitness Salads',
+  'Kondapur Fitness Salads',
+];
+
+export const LEGACY_UPI_VPAS = ['kondapursalad@upi'];
+
 export interface StallLocation {
   id: string;
   name: string;
@@ -15,6 +27,7 @@ export interface StallSettings {
   stallName: string;
   businessWhatsapp: string;
   upiVpa: string;
+  sheetsWebAppUrl?: string;
   githubOwner: string;
   githubRepo: string;
   githubBranch: string;
@@ -52,9 +65,10 @@ export const DEFAULT_STALLS: StallLocation[] = [
 ];
 
 export const DEFAULT_SETTINGS: StallSettings = {
-  stallName: "Kondapur Fresh Fitness Salads",
+  stallName: "",
   businessWhatsapp: "919999999999", // To be replaced in settings by partners
-  upiVpa: "kondapursalad@upi",
+  upiVpa: "",
+  sheetsWebAppUrl: DEFAULT_SHEETS_WEBAPP_URL,
   githubOwner: "",
   githubRepo: "",
   githubBranch: "main",

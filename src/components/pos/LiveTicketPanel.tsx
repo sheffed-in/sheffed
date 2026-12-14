@@ -182,14 +182,14 @@ export const LiveTicketPanel: React.FC<LiveTicketPanelProps> = ({
       {/* 3. Clean, Light-Surface Billing Section with Consistent Pipes (|) */}
       <div className="p-3 sm:p-3.5 bg-slate-50/90 border-t border-slate-200 space-y-2.5">
         {/* Single-Strip Summary with Consistent Pipe (|) Separators */}
-        <div className="flex items-center justify-between text-[11px] font-bold text-slate-700 py-1.5 px-3 bg-white rounded-xl border border-slate-200/90 shadow-2xs flex-wrap gap-1">
-          <span className="text-slate-800 font-black">~{totals.totalWeightGrams}g Bowl</span>
+        <div className="flex items-center justify-between text-[11px] font-semibold tabular-nums text-slate-700 py-1.5 px-3 bg-white rounded-xl border border-slate-200/90 shadow-2xs flex-wrap gap-1">
+          <span className="text-slate-800 font-bold">~{totals.totalWeightGrams}g Bowl</span>
           <span className="text-slate-300 font-medium">|</span>
-          <span className="text-emerald-700 font-black">{totals.totalProtein}g Protein</span>
+          <span className="text-emerald-700 font-bold">{totals.totalProtein}g Protein</span>
           <span className="text-slate-300 font-medium">|</span>
-          <span className="text-amber-700 font-black">{totals.totalFiber}g Fiber</span>
+          <span className="text-amber-700 font-bold">{totals.totalFiber}g Fiber</span>
           <span className="text-slate-300 font-medium">|</span>
-          <span className="text-slate-700 font-black">{totals.totalKcal} kcal</span>
+          <span className="text-slate-700 font-bold">{totals.totalKcal} kcal</span>
         </div>
 
         {/* Payment Mode Row (Cleanly Aligned with Bottom Button) */}
@@ -245,7 +245,7 @@ export const LiveTicketPanel: React.FC<LiveTicketPanelProps> = ({
           className="w-full py-2.5 px-3.5 bg-emerald-600 hover:bg-emerald-500 active:scale-98 disabled:opacity-40 disabled:pointer-events-none text-white font-black rounded-xl shadow-sm flex items-center justify-between transition-all"
         >
           <div className="flex items-baseline gap-1.5">
-            <span className="text-xl font-black text-white">₹{totals.totalPrice}</span>
+            <span className="text-xl font-extrabold tracking-[-0.02em] tabular-nums text-white">₹{totals.totalPrice}</span>
             <span className="text-xs font-semibold text-emerald-100">
               • {paymentMethod === 'Prepaid Pre-Order' ? 'Prepaid' : paymentMethod}
             </span>

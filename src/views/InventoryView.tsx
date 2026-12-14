@@ -5,6 +5,7 @@ import { StockTable } from '../components/inventory/StockTable';
 import { BatchStockModal } from '../components/inventory/BatchStockModal';
 import { WastageModal } from '../components/inventory/WastageModal';
 import { updateInventoryStock } from '../services/db';
+import { syncIngredientToSheets, logInventoryToSheets } from '../services/sheetsSync';
 import { Package, AlertTriangle, CheckCircle, ShieldAlert } from 'lucide-react';
 
 interface InventoryViewProps {
@@ -41,6 +42,28 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
     const existing = inventoryMap.get(itemId);
     const current = existing ? existing.currentStock : 0;
     const newStock = current + addQty;
+    const matchedMenu = menuItems.find((m) => m.id === itemId);
+
+    if (matchedMenu) {
+      const sheetRes = await syncIngredientToSheets(matchedMenu, {
+        itemId,
+        currentStock: Math.max(0, newStock),
+        minThreshold: existing?.minThreshold ?? 300,
+        unit: existing?.unit ?? 'g',
+        lastUpdated: new Date().toISOString(),
+      });
+      if (!sheetRes.ok && !sheetRes.offlineFallback) return;
+      await logInventoryToSheets({
+        id: `log-${Date.now().toString(36)}`,
+        timestamp: new Date().toISOString(),
+        itemId,
+        itemName,
+        deltaQty: addQty,
+        unit: existing?.unit ?? 'g',
+        type: 'restock',
+        note,
+      });
+    }
 
     await updateInventoryStock(itemId, newStock, 'restock', addQty, itemName, undefined, note);
     onRefreshData();
@@ -51,6 +74,28 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
     const existing = inventoryMap.get(itemId);
     const current = existing ? existing.currentStock : 0;
     const newStock = Math.max(0, current - wasteQty);
+    const matchedMenu = menuItems.find((m) => m.id === itemId);
+
+    if (matchedMenu) {
+      const sheetRes = await syncIngredientToSheets(matchedMenu, {
+        itemId,
+        currentStock: Math.max(0, newStock),
+        minThreshold: existing?.minThreshold ?? 300,
+        unit: existing?.unit ?? 'g',
+        lastUpdated: new Date().toISOString(),
+      });
+      if (!sheetRes.ok && !sheetRes.offlineFallback) return;
+      await logInventoryToSheets({
+        id: `log-${Date.now().toString(36)}`,
+        timestamp: new Date().toISOString(),
+        itemId,
+        itemName,
+        deltaQty: -wasteQty,
+        unit: existing?.unit ?? 'g',
+        type: 'wastage',
+        note: reason,
+      });
+    }
 
     await updateInventoryStock(itemId, newStock, 'wastage', -wasteQty, itemName, undefined, reason);
     onRefreshData();
@@ -61,6 +106,28 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
     const existing = inventoryMap.get(itemId);
     const current = existing ? existing.currentStock : 0;
     const newStock = current + addQty;
+    const matchedMenu = menuItems.find((m) => m.id === itemId);
+
+    if (matchedMenu) {
+      const sheetRes = await syncIngredientToSheets(matchedMenu, {
+        itemId,
+        currentStock: Math.max(0, newStock),
+        minThreshold: existing?.minThreshold ?? 300,
+        unit: existing?.unit ?? 'g',
+        lastUpdated: new Date().toISOString(),
+      });
+      if (!sheetRes.ok && !sheetRes.offlineFallback) return;
+      await logInventoryToSheets({
+        id: `log-${Date.now().toString(36)}`,
+        timestamp: new Date().toISOString(),
+        itemId,
+        itemName,
+        deltaQty: addQty,
+        unit: existing?.unit ?? 'g',
+        type: 'restock',
+        note: 'Quick restock',
+      });
+    }
 
     await updateInventoryStock(itemId, newStock, 'restock', addQty, itemName, undefined, 'Quick restock');
     onRefreshData();

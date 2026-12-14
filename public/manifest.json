@@ -1,0 +1,16 @@
+{
+  "name": "Sheffed",
+  "short_name": "Sheffed",
+  "description": "Fresh high-protein salad bowls, probiotic hung curd dressings & counter POS",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#237038",
+  "icons": [
+    {
+      "src": "./favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

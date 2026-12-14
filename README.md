@@ -1,6 +1,6 @@
-# Kondapur Vegetarian Salad Counter & QR Menu App
+# Sheffed — Fresh Salad Counter & QR Menu App
 
-Local-first, offline-ready Progressive Web App (PWA) built for the vegetarian salad stall outside gyms in Kondapur, Hyderabad. Designed for 4 partners operating on iPads at the counter and mobile phones.
+Local-first, offline-ready Progressive Web App (PWA) built for **Sheffed** fresh salad counters (including Kondapur, Hyderabad locations). Designed for partners operating on iPads at the counter and mobile phones.
 
 ---
 
@@ -11,20 +11,20 @@ Local-first, offline-ready Progressive Web App (PWA) built for the vegetarian sa
    - **Customer QR Menu (`/#/menu`):** Self-contained, customer-facing menu loaded via counter QR code. Completely isolated from operator billing and financial data. Generates 1-tap WhatsApp pre-orders without copy-pasting.
 
 2. **Local-First & Offline Privacy:**
-   - All counter transactions, inventory logs, and pre-orders are stored in the browser using **IndexedDB** (`KondapurSaladDB`).
+   - All counter transactions, inventory logs, and pre-orders are stored in the browser using **IndexedDB** (`SheffedDB`).
    - Counter works 100% offline. Zero backend servers, zero database hosting costs.
 
 3. **Live QR Menu Sync via GitHub Contents API:**
    - Update prices or seasonal ingredients directly on the iPad.
    - Tap **"Sync Menu to Live Site"** in Settings: directly commits `public/menu.json` to your GitHub repo using a scoped Personal Access Token (stored only locally in the browser).
-   - Commit message: `"Update menu.json from Stall App"` (triggers static host deployment on GitHub Pages, Cloudflare Pages, or Vercel).
+   - Commit message: `"Update menu.json from Sheffed Stall App"` (triggers static host deployment on GitHub Pages, Cloudflare Pages, or Vercel).
    - Zero-token fallback: **"Download `menu.json`"** button for drag-and-drop manual updates.
 
-4. **Kondapur Gym-Targeted Vegetarian Seed Menu:**
+4. **Gym-Targeted Vegetarian Seed Menu:**
    - **Chef's Signature Bowls:**
      - *Gym Beast High-Protein Bowl* (34g Protein, Malai Paneer, Tofu, Soya, Sprouts, Tandoori Hung Curd)
      - *Balanced Fit Post-Workout Bowl* (23.5g Protein, Chana, Sprouts, Paneer, Mint Hung Curd)
-     - *Kondapur Lean Green & Crunch* (Low-calorie detox, EVOO lemon vinaigrette, 15g Fiber)
+     - *Sheffed Lean Green & Crunch* (Low-calorie detox, EVOO lemon vinaigrette, 15g Fiber)
      - *Sprout & Seed Power Crunch* (Living enzymes, roasted garlic hung curd)
    - **100% Greek Hung Curd Dressings (No Commercial Mayo):**
      - Mint-Coriander Hung Curd

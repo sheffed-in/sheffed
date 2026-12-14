@@ -10,6 +10,10 @@ import { MultiBowlAddModal } from '../components/common/MultiBowlAddModal';
 import { calculateItemsTotals, menuItemToOrderItem } from '../services/macroCalculator';
 import { deductInventoryForOrder } from '../services/inventoryManager';
 import { saveOrder } from '../services/db';
+import {
+  createCounterOrderInSheets,
+  syncDeductedItemsToSheets,
+} from '../services/sheetsSync';
 
 interface POSViewProps {
   menuItems: MenuItem[];
@@ -260,9 +264,16 @@ export const POSView: React.FC<POSViewProps> = ({
       status: 'completed',
     };
 
-    // Save order & deduct inventory
+    // Sync to Google Sheets first if online; abort if PIN/auth fails
+    const sheetOrderRes = await createCounterOrderInSheets(newOrder);
+    if (!sheetOrderRes.ok && !sheetOrderRes.offlineFallback) {
+      return;
+    }
+
+    // Save order & deduct inventory locally
     await saveOrder(newOrder);
     await deductInventoryForOrder(newOrder);
+    void syncDeductedItemsToSheets(newOrder.items);
 
     // Reset current bowl
     handleClearBowl();
@@ -305,11 +316,11 @@ export const POSView: React.FC<POSViewProps> = ({
           <div className="min-w-0 flex-1 flex flex-col sm:flex-row sm:items-center sm:gap-4">
             {/* Final amount (₹) with item count right beside it */}
             <div className="flex items-center gap-2 flex-wrap leading-none">
-              <span className="text-2xl sm:text-3xl font-black text-slate-900 leading-none">
+              <span className="text-2xl sm:text-3xl font-extrabold tracking-[-0.02em] tabular-nums text-slate-900 leading-none">
                 ₹{totals.totalPrice}
               </span>
               {orderBowlItems.length > 0 && (
-                <div className="flex items-center gap-1.5 text-[11px] font-extrabold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
+                <div className="flex items-center gap-1.5 text-[11px] font-bold tabular-nums text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
                   <span>{orderBowlItems.length} {orderBowlItems.length === 1 ? 'item' : 'items'}</span>
                   <span>•</span>
                   <span>~{totals.totalWeightGrams}g</span>
@@ -318,7 +329,7 @@ export const POSView: React.FC<POSViewProps> = ({
             </div>
 
             {/* Highly Prominent & Legible Macros at a Glance */}
-            <div className="text-xs sm:text-sm font-black text-slate-700 mt-1.5 sm:mt-0 flex items-center gap-1.5 flex-wrap leading-tight">
+            <div className="text-xs sm:text-sm font-bold tabular-nums text-slate-700 mt-1.5 sm:mt-0 flex items-center gap-1.5 flex-wrap leading-tight">
               <span className="text-emerald-700">{totals.totalProtein}g Protein</span>
               <span className="text-slate-300 font-normal">|</span>
               <span className="text-amber-700">{totals.totalFiber}g Fiber</span>

@@ -212,9 +212,9 @@ const CostTrackingFields: React.FC<CostSectionProps> = ({ form, onChange }) => {
 
 interface PriceMacroEditorProps {
   items: MenuItem[];
-  onSaveItem: (item: MenuItem) => void;
-  onDeleteItem: (itemId: string) => void;
-  onAddNewItem: (item: MenuItem) => void;
+  onSaveItem: (item: MenuItem) => Promise<boolean> | boolean | void;
+  onDeleteItem: (itemId: string) => Promise<void> | void;
+  onAddNewItem: (item: MenuItem) => Promise<boolean> | boolean | void;
   onShowToast: (type: 'success' | 'error' | 'info', text: string) => void;
 }
 
@@ -276,7 +276,7 @@ export const PriceMacroEditor: React.FC<PriceMacroEditorProps> = ({
     setEditForm(null);
   };
 
-  const handleSaveEdit = () => {
+  const handleSaveEdit = async () => {
     if (!editForm || !editForm.name.trim()) {
       onShowToast('error', 'Ingredient name cannot be empty.');
       return;
@@ -316,18 +316,20 @@ export const PriceMacroEditor: React.FC<PriceMacroEditorProps> = ({
       fiber: Math.max(0, Number(Number(editForm.fiber).toFixed(1)) || 0),
     };
 
-    onSaveItem(updated);
+    const ok = await onSaveItem(updated);
+    if (ok === false) return;
     setEditingId(null);
     setEditForm(null);
     onShowToast('success', `Saved changes for ${updated.name}.`);
   };
 
-  const handleToggleSoldOut = (item: MenuItem) => {
+  const handleToggleSoldOut = async (item: MenuItem) => {
     const updated: MenuItem = {
       ...item,
       isSoldOut: !item.isSoldOut,
     };
-    onSaveItem(updated);
+    const ok = await onSaveItem(updated);
+    if (ok === false) return;
     onShowToast(
       updated.isSoldOut ? 'info' : 'success',
       `${item.name} is now marked ${updated.isSoldOut ? 'SOLD OUT' : 'AVAILABLE'}.`
@@ -375,7 +377,7 @@ export const PriceMacroEditor: React.FC<PriceMacroEditorProps> = ({
     setDeleteConfirmItem(null);
   };
 
-  const handleCreateNewItem = (e: React.FormEvent) => {
+  const handleCreateNewItem = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newItemForm.name?.trim()) return;
 
@@ -423,7 +425,8 @@ export const PriceMacroEditor: React.FC<PriceMacroEditorProps> = ({
       imageUrl: newItemForm.imageUrl || undefined,
     };
 
-    onAddNewItem(created);
+    const ok = await onAddNewItem(created);
+    if (ok === false) return;
     setIsAddModalOpen(false);
     setNewItemForm({
       name: '',

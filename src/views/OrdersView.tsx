@@ -8,6 +8,11 @@ import { LiveTicketPanel } from '../components/pos/LiveTicketPanel';
 import { Modal } from '../components/common/Modal';
 import { savePreOrder, saveOrder } from '../services/db';
 import { deductInventoryForOrder, undoOrder } from '../services/inventoryManager';
+import {
+  createCounterPreOrderInSheets,
+  syncDeductedItemsToSheets,
+  syncOrderStatusToSheets,
+} from '../services/sheetsSync';
 import { calculateItemsTotals } from '../services/macroCalculator';
 import { Button } from '../components/common/Button';
 import {
@@ -79,6 +84,10 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
   }, [todayOrders]);
 
   const handleSavePreOrder = async (newOrder: PreOrder) => {
+    const sheetRes = await createCounterPreOrderInSheets(newOrder);
+    if (!sheetRes.ok && !sheetRes.offlineFallback) {
+      return;
+    }
     await savePreOrder(newOrder);
     onRefreshData();
     onShowToast(
@@ -88,6 +97,10 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
   };
 
   const handleUpdateStatus = async (order: PreOrder, newStatus: PreOrderStatus) => {
+    const sheetRes = await syncOrderStatusToSheets(order.id, newStatus);
+    if (!sheetRes.ok && !sheetRes.offlineFallback) {
+      return;
+    }
     const updated: PreOrder = {
       ...order,
       orderStatus: newStatus,
@@ -146,6 +159,17 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
       status: 'completed',
     };
 
+    const completedAt = new Date().toISOString();
+    const sheetRes = await syncOrderStatusToSheets(checkoutPreOrder.id, 'Delivered', {
+      completedAt,
+      paymentMethod: checkoutPaymentMethod,
+      totalPrice: checkoutTotals.totalPrice,
+      items: checkoutItems,
+    });
+    if (!sheetRes.ok && !sheetRes.offlineFallback) {
+      return;
+    }
+
     await saveOrder(orderRecord);
     await deductInventoryForOrder(orderRecord);
 
@@ -157,9 +181,10 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
       totalProtein: checkoutTotals.totalProtein,
       totalFiber: checkoutTotals.totalFiber,
       orderStatus: 'Delivered',
-      completedAt: new Date().toISOString(),
+      completedAt,
     };
     await savePreOrder(updatedPreOrder);
+    void syncDeductedItemsToSheets(checkoutItems);
 
     onRefreshData();
     onShowToast('success', `Delivered to ${checkoutPreOrder.customerName}! Sale logged.`);
@@ -170,6 +195,11 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
     if (!undoTarget) return;
     setIsUndoing(true);
     try {
+      const sheetRes = await syncOrderStatusToSheets(undoTarget.id, 'cancelled_undo');
+      if (!sheetRes.ok && !sheetRes.offlineFallback) {
+        setIsUndoing(false);
+        return;
+      }
       await undoOrder(undoTarget);
       onRefreshData();
       onShowToast(

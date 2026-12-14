@@ -2,7 +2,12 @@ import { openDB, DBSchema, IDBPDatabase } from 'idb';
 import { MenuItem, PresetBowl } from '../types/menu';
 import { Order, PreOrder } from '../types/order';
 import { InventoryItem, InventoryLog } from '../types/inventory';
-import { StallSettings, DEFAULT_SETTINGS } from '../types/settings';
+import {
+  StallSettings,
+  DEFAULT_SETTINGS,
+  LEGACY_BRAND_NAMES,
+  LEGACY_UPI_VPAS,
+} from '../types/settings';
 import { DEFAULT_MENU_ITEMS, DEFAULT_PRESET_BOWLS } from '../data/defaultMenu';
 
 interface SaladDB extends DBSchema {
@@ -39,8 +44,21 @@ interface SaladDB extends DBSchema {
   };
 }
 
-const DB_NAME = 'KondapurSaladDB';
+const DB_NAME = 'SheffedDB';
+const LEGACY_DB_NAME = 'KondapurSaladDB';
 const DB_VERSION = 1;
+const SETTINGS_STORAGE_KEY = 'sheffed_stall_settings';
+const LEGACY_SETTINGS_STORAGE_KEY = 'kondapur_stall_settings';
+
+const ALL_STORES = [
+  'menu_items',
+  'preset_bowls',
+  'inventory',
+  'inventory_logs',
+  'orders',
+  'pre_orders',
+  'settings',
+] as const;
 
 let dbPromise: Promise<IDBPDatabase<SaladDB>> | null = null;
 
@@ -79,12 +97,138 @@ export function getDB(): Promise<IDBPDatabase<SaladDB>> {
   return dbPromise;
 }
 
-// Initialize database with default seed items if empty
+/**
+ * Strips legacy hardcoded Kondapur brand strings from saved stall settings
+ * while preserving real user-entered stall names and UPI IDs.
+ */
+export function sanitizeLegacyBrandSettings(raw: Partial<StallSettings>): {
+  cleaned: StallSettings;
+  changed: boolean;
+} {
+  const merged: StallSettings = { ...DEFAULT_SETTINGS, ...raw };
+  let changed = false;
+
+  const trimmedName = (merged.stallName || '').trim();
+  if (LEGACY_BRAND_NAMES.some(b => b.toLowerCase() === trimmedName.toLowerCase())) {
+    merged.stallName = '';
+    changed = true;
+  }
+
+  const trimmedUpi = (merged.upiVpa || '').trim();
+  if (LEGACY_UPI_VPAS.some(u => u.toLowerCase() === trimmedUpi.toLowerCase())) {
+    merged.upiVpa = '';
+    changed = true;
+  }
+
+  // Ensure PIN is never persisted in IndexedDB
+  if ('partnerPin' in (merged as unknown as Record<string, unknown>)) {
+    delete (merged as unknown as Record<string, unknown>).partnerPin;
+    changed = true;
+  }
+
+  return { cleaned: merged, changed };
+}
+
+/**
+ * Checks whether the legacy KondapurSaladDB database exists in the browser
+ * without creating an empty database if it does not.
+ */
+async function legacyDatabaseExists(): Promise<boolean> {
+  if (typeof indexedDB.databases === 'function') {
+    try {
+      const list = await indexedDB.databases();
+      return list.some(d => d.name === LEGACY_DB_NAME);
+    } catch {
+      // Fallback below
+    }
+  }
+  return true; // Will safely abort inside openDB upgrade if oldVersion === 0
+}
+
+/**
+ * Copies all records across all 7 object stores from KondapurSaladDB into SheffedDB.
+ */
+async function migrateFromLegacyDB(targetDb: IDBPDatabase<SaladDB>): Promise<boolean> {
+  if (!(await legacyDatabaseExists())) return false;
+
+  let legacyDb: IDBPDatabase<SaladDB> | null = null;
+  try {
+    legacyDb = await openDB<SaladDB>(LEGACY_DB_NAME, DB_VERSION, {
+      upgrade(_db, oldVersion, _newVersion, tx) {
+        if (oldVersion === 0) {
+          // Legacy DB does not exist yet; abort so we never create an empty KondapurSaladDB
+          tx.abort();
+        }
+      },
+    });
+  } catch {
+    return false;
+  }
+
+  try {
+    const storeRecords = new Map<(typeof ALL_STORES)[number], any[]>();
+    let totalCopied = 0;
+
+    for (const storeName of ALL_STORES) {
+      if (legacyDb.objectStoreNames.contains(storeName)) {
+        const records = await legacyDb.getAll(storeName);
+        storeRecords.set(storeName, records);
+        totalCopied += records.length;
+      } else {
+        storeRecords.set(storeName, []);
+      }
+    }
+
+    if (totalCopied === 0) {
+      return false;
+    }
+
+    const tx = targetDb.transaction([...ALL_STORES], 'readwrite');
+    for (const storeName of ALL_STORES) {
+      const records = storeRecords.get(storeName) || [];
+      const store = tx.objectStore(storeName);
+      for (const rec of records) {
+        if (storeName === 'settings' && rec?.key === 'stall_config' && rec?.value) {
+          const { cleaned } = sanitizeLegacyBrandSettings(rec.value);
+          await store.put({ ...rec, value: cleaned });
+        } else {
+          await store.put(rec);
+        }
+      }
+    }
+    await tx.done;
+
+    return true;
+  } catch (err) {
+    console.warn('Could not migrate legacy database:', err);
+    return false;
+  } finally {
+    legacyDb.close();
+  }
+}
+
+// Initialize database with one-time legacy migration or default seed items
 export async function initDatabase(): Promise<void> {
   const db = await getDB();
-  const menuCount = await db.count('menu_items');
 
-  if (menuCount === 0) {
+  const [menuCount, ordersCount, preOrdersCount, settingsCount] = await Promise.all([
+    db.count('menu_items'),
+    db.count('orders'),
+    db.count('pre_orders'),
+    db.count('settings'),
+  ]);
+
+  const isTargetEmpty =
+    menuCount === 0 && ordersCount === 0 && preOrdersCount === 0 && settingsCount === 0;
+
+  let migrated = false;
+  if (isTargetEmpty) {
+    migrated = await migrateFromLegacyDB(db);
+  }
+
+  const finalMenuCount = migrated ? await db.count('menu_items') : menuCount;
+
+  if (finalMenuCount === 0) {
     // Seed default menu items
     const tx = db.transaction(['menu_items', 'preset_bowls', 'inventory'], 'readwrite');
     for (const item of DEFAULT_MENU_ITEMS) {
@@ -106,10 +250,16 @@ export async function initDatabase(): Promise<void> {
     await tx.done;
   }
 
-  // Ensure default settings exist
-  const existingSettings = await getStallSettings();
-  if (!existingSettings) {
-    await saveStallSettings(DEFAULT_SETTINGS);
+  // Ensure settings exist and strip any legacy brand strings
+  const configEntry = await db.get('settings', 'stall_config');
+  if (!configEntry || !configEntry.value) {
+    const fallback = await getStallSettings();
+    await saveStallSettings(fallback);
+  } else {
+    const { cleaned, changed } = sanitizeLegacyBrandSettings(configEntry.value);
+    if (changed) {
+      await saveStallSettings(cleaned);
+    }
   }
 }
 
@@ -257,12 +407,16 @@ export async function getStallSettings(): Promise<StallSettings> {
   const db = await getDB();
   const entry = await db.get('settings', 'stall_config');
   if (entry && entry.value) {
-    return { ...DEFAULT_SETTINGS, ...entry.value };
+    return sanitizeLegacyBrandSettings(entry.value).cleaned;
   }
-  // Fallback to localStorage if any
+  // Fallback to localStorage if any (migrating legacy key cleanly)
   try {
-    const raw = localStorage.getItem('kondapur_stall_settings');
-    if (raw) return { ...DEFAULT_SETTINGS, ...JSON.parse(raw) };
+    const raw =
+      localStorage.getItem(SETTINGS_STORAGE_KEY) ||
+      localStorage.getItem(LEGACY_SETTINGS_STORAGE_KEY);
+    if (raw) {
+      return sanitizeLegacyBrandSettings(JSON.parse(raw)).cleaned;
+    }
   } catch (e) {
     // ignore
   }
@@ -270,10 +424,12 @@ export async function getStallSettings(): Promise<StallSettings> {
 }
 
 export async function saveStallSettings(settings: StallSettings): Promise<void> {
+  const { cleaned } = sanitizeLegacyBrandSettings(settings);
   const db = await getDB();
-  await db.put('settings', { key: 'stall_config', value: settings });
+  await db.put('settings', { key: 'stall_config', value: cleaned });
   try {
-    localStorage.setItem('kondapur_stall_settings', JSON.stringify(settings));
+    localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(cleaned));
+    localStorage.removeItem(LEGACY_SETTINGS_STORAGE_KEY);
   } catch (e) {
     // ignore
   }

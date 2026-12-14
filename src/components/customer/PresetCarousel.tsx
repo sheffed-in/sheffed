@@ -58,7 +58,7 @@ export const PresetCarousel: React.FC<PresetCarouselProps> = ({
                 {/* Header: Name, Tagline & Checkmark */}
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <h4 className={`text-base font-black leading-snug ${isSelected ? 'text-white' : 'text-slate-900'}`}>
+                    <h4 className={`text-base font-bold tracking-[-0.015em] leading-snug ${isSelected ? 'text-white' : 'text-slate-900'}`}>
                       {preset.name}
                     </h4>
                     {/* Compact tagline directly below name */}
@@ -110,14 +110,14 @@ export const PresetCarousel: React.FC<PresetCarouselProps> = ({
                     </div>
 
                     {/* Directly below image slot: Protein | Fiber | kcal */}
-                    <div className={`w-full mt-2 text-center text-[10px] sm:text-[11px] font-bold flex items-center justify-center gap-1 flex-wrap ${
+                    <div className={`w-full mt-2 text-center text-[10px] sm:text-[11px] font-semibold tabular-nums flex items-center justify-center gap-1 flex-wrap ${
                       isSelected ? 'text-emerald-200' : 'text-slate-600'
                     }`}>
-                      <span className={isSelected ? 'text-emerald-300 font-extrabold' : 'text-emerald-700 font-extrabold'}>
+                      <span className={isSelected ? 'text-emerald-300 font-bold' : 'text-emerald-700 font-bold'}>
                         {dynamicTotals.totalProtein}g P
                       </span>
                       <span className={isSelected ? 'text-emerald-600' : 'text-slate-300'}>|</span>
-                      <span className={isSelected ? 'text-emerald-300 font-extrabold' : 'text-amber-700 font-extrabold'}>
+                      <span className={isSelected ? 'text-emerald-300 font-bold' : 'text-amber-700 font-bold'}>
                         {dynamicTotals.totalFiber}g F
                       </span>
                       <span className={isSelected ? 'text-emerald-600' : 'text-slate-300'}>|</span>
@@ -127,7 +127,7 @@ export const PresetCarousel: React.FC<PresetCarouselProps> = ({
                     </div>
 
                     {/* Directly below macros: Price (₹) */}
-                    <div className={`w-full mt-1 text-center text-lg sm:text-xl font-black ${
+                    <div className={`w-full mt-1 text-center text-lg sm:text-xl font-extrabold tracking-[-0.02em] tabular-nums ${
                       isSelected ? 'text-emerald-300' : 'text-slate-900'
                     }`}>
                       ₹{dynamicTotals.totalPrice}
